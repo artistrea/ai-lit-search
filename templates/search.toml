@@ -1,0 +1,89 @@
+# search.toml: everything theme-specific about one literature search.
+# Edit this file; the litsearch code never needs to change. Regexes are Python, matched case-insensitively
+# against "title + abstract" in lower case.
+
+title = "TOPIC: one-line description of the search"
+mailto = ""            # your contact email: Crossref/OpenAlex polite pool + required by Unpaywall
+from_year = 2000
+languages = ["en"]     # anything else is excluded at screening; non-Latin titles are auto-excluded
+
+# Groups used in screening (first one is the default for seeds). Keep 1-3.
+groups = ["core"]
+
+# Research questions (documentation only; the skill reads them to code papers).
+questions = [
+  "RQ1. ...",
+  "RQ2. ...",
+]
+
+# ---------------------------------------------------------------- seeds (optional)
+# ident: DOI | arxiv:ID | s2:paperId | openalex:W123 | title:Exact title
+# No seeds? Leave empty and run the seedless bootstrap (see the skill): search --scout, seeds suggest.
+seeds = [
+  # { id = "smith2020", ident = "10.1234/abcd", group = "core" },
+]
+# Same work in two venues (preprint/journal, conference/journal): linked, not merged.
+version_links = [
+  # ["arxiv:2003.07037", "10.1007/978-3-319-06605-9_16"],
+]
+
+# ---------------------------------------------------------------- concept blocks
+# OR within a block, AND across blocks in a query. Quote nothing: phrases are quoted automatically.
+[blocks]
+A = ["term one", "term two", "acronym"]
+B = ["task phrase", "another task phrase"]
+# C = [...]
+
+# ---------------------------------------------------------------- queries
+# blocks: block names, or inline lists mixing block names and literal terms (prefix literals with "+").
+# Options per query:
+#   sources = ["openalex", "s2", "arxiv", "crossref", "openalex_ta"]  restrict (default: all except openalex_ta)
+#   crossref_prefix = "10.5753"     restrict Crossref to one DOI prefix (a publisher/society)
+#   crossref_blocks = [0, 1]        which blocks to combine for Crossref term pairs (default: all, or first two
+#                                   if the product exceeds limits.crossref_max_calls)
+#   crossref_append = "prediction"  literal word appended to every Crossref call
+[queries]
+Q1 = { blocks = ["A", "B"] }
+# Q2 = { blocks = [["A", "+extra literal"], "C", "B"], crossref_blocks = [1, 0], crossref_append = "word" }
+# Q3 = { blocks = ["PT1", "PT2"], sources = ["openalex", "s2", "crossref"] }   # e.g. a Portuguese query
+
+[limits]
+openalex_top = 200        # relevance-ranked OpenAlex hits per query
+openalex_ta_pages = 20    # x200, for the exhaustive title/abstract mode (opt-in: --sources openalex_ta)
+s2_bulk_pages = 3         # x1000
+crossref_rows = 200
+crossref_max_calls = 150
+
+
+
+# ---------------------------------------------------------------- triage
+[triage]
+# Records with no match are auto-excluded. Make it broad: it only removes clearly off-topic hits.
+topic = "term|other term|acronym"
+# Homonym noise (e.g. "fugitive emissions" for a fugitive-pursuit search), unless noise_rescue matches.
+# noise = "..."
+# noise_rescue = "..."
+
+# Priority: each match adds `weight`; work/to_screen.tsv is sorted by score. Encode what makes a record
+# important for the questions; the highest-weight label should be the "has-it-been-done" combination.
+[[triage.priority]]
+label = "task"
+regex = "task phrase|another task phrase"
+weight = 3
+
+[[triage.priority]]
+label = "domain"
+regex = "term one|term two"
+weight = 2
+
+# ---------------------------------------------------------------- screening codes
+# Exclusion codes used in work/screening.txt (`R0012 X ot | note`). Defaults: ot np rev lang dup old.
+[codes]
+# nv = "not the target population"
+
+# ---------------------------------------------------------------- extraction
+# Columns of the extraction sheet, coded per included paper (work/extraction.json). Write `not reported`
+# when a paper doesn't say; never infer from its related-work section.
+[extraction]
+fields = ["group", "data", "population", "task", "methods", "metrics", "baselines", "findings",
+          "limitations", "access", "relevance", "relevance_why", "notes"]

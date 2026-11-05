@@ -1,0 +1,115 @@
+# Worked example: the stolen-vehicle / sparse-sensor / semi-Markov search (stolen-review, Oct 2026),
+# expressed as config. Copy into a project dir as search.toml to rerun it.
+
+title = "Metrics and Markov models for next-location prediction from sparse fixed sensors"
+mailto = ""
+from_year = 2000
+languages = ["en", "pt", "es"]
+groups = ["core", "operational"]
+questions = [
+  "RQ1. What evaluation metrics do next-location/trajectory prediction papers on sparse fixed sensors use? Which measure operational criteria (time to detection, response time, interception probability, dispatch, patrol allocation, lead time)?",
+  "RQ2. Which use Markov-family models (first/higher/variable-order chains, semi-Markov, HMM, MDP), and as proposed model, baseline or hybrid?",
+  "Behind both: has anyone combined sensor-point states + an absorbing exit state + travel-time modelling + an operational metric?",
+]
+seeds = [
+  { id = "cruz2019", ident = "10.1109/mdm.2019.00-43", group = "core" },
+  { id = "cruz2021", ident = "10.1007/s10619-020-07303-0", group = "core" },
+  { id = "cruz2022", ident = "10.3390/s22197475", group = "core" },
+  { id = "nlpmm", ident = "arxiv:2003.07037", group = "core" },
+  { id = "nlpmm_pakdd2014", ident = "10.1007/978-3-319-06605-9_16", group = "core" },
+  { id = "neto2021", ident = "10.1109/ictai52525.2021.00073", group = "core" },
+  { id = "demacedo2024", ident = "10.5753/sbcup.2024.2568", group = "core" },
+  { id = "demacedo2025", ident = "10.5753/jisa.2025.5187", group = "core" },
+  { id = "vandroffelaar2024", ident = "10.1016/j.simpat.2024.102923", group = "operational" },
+  { id = "vandroffelaar2024pre", ident = "10.2139/ssrn.4659539", group = "operational" },
+  { id = "vandroffelaar2025a", ident = "10.1007/s41109-024-00689-1", group = "operational" },
+  { id = "vandroffelaar2025b", ident = "10.1007/978-3-031-91782-0_5", group = "operational" },
+]
+version_links = [
+  ["arxiv:2003.07037", "10.1007/978-3-319-06605-9_16"],
+  ["10.2139/ssrn.4659539", "10.1016/j.simpat.2024.102923"],
+]
+
+
+[blocks]
+A = ["license plate recognition", "ALPR", "ANPR", "number plate", "traffic camera", "speed camera", "speed radar",
+     "external sensor", "fixed sensor", "sparse sensor", "electronic toll", "toll gantry", "RFID",
+     "Bluetooth detector", "vehicle re-identification", "checkpoint"]
+B = ["next location", "location prediction", "trajectory prediction", "destination prediction", "route prediction",
+     "next sensor", "path inference", "trajectory recovery"]
+C = ["Markov chain", "Markov model", "semi-Markov", "hidden Markov", "HMM", "variable-order Markov",
+     "prediction suffix tree", "Markov decision process"]
+D = ["stolen vehicle", "vehicle theft", "fugitive", "fleeing vehicle", "suspect vehicle", "vehicle pursuit",
+     "police dispatch"]
+E = ["interception", "response time", "dispatch", "patrol", "pursuit-evasion", "search and capture"]
+P1 = ["veículo roubado", "veículo furtado", "radar", "OCR", "leitura de placas"]
+P2 = ["predição", "previsão"]
+P3 = ["trajetória", "localização", "geolocalização"]
+
+[queries]
+Q1 = { blocks = ["A", "B"] }
+Q2 = { blocks = [["A", "+vehicle trajectory"], "C", "B"], crossref_blocks = [1, 0], crossref_append = "prediction" }
+Q3 = { blocks = ["D", ["B", "+location", "+route"]] }
+Q4 = { blocks = ["D", "E", ["+road network", "+camera", "+sensor"]], crossref_blocks = [0, 1] }
+Q5 = { blocks = ["P1", "P2", "P3"], sources = ["openalex", "s2", "crossref"], crossref_prefix = "10.5753" }
+
+[limits]
+openalex_top = 200
+openalex_ta_pages = 20
+s2_bulk_pages = 3
+crossref_rows = 200
+crossref_max_calls = 150
+
+
+[triage]
+topic = 'vehic|car\b|cars\b|automob|traffic|road|plate|anpr|alpr|lpr\b|toll|driver|taxi|truck|fugitiv.{0,40}(police|pursu|intercept|escape|flee|capture|search)|pursuit|evader|evasion|intercept|police|trajector|next.location|location prediction|mobility|veícul|placa|trânsito|rodovi|radar de velocidade|camera|câmera|checkpoint|bluetooth|rfid|stolen|theft|roubo|furto|markov'
+noise = 'fugitive (emission|dust|methane|gas|source|pm|particul)|methane|national crime victimization survey'
+noise_rescue = 'vehic|police|pursu'
+
+[[triage.priority]]
+label = "sparse_sensor"
+regex = 'license plate|plate recogn|alpr|anpr|lpr\b|traffic camera|surveillance camera|speed camera|speed radar|toll|rfid|bluetooth|checkpoint|vehicle passage|passage record|automatic vehicle identification|\bavi\b|fixed sensor|sparse sensor|external sensor'
+weight = 4
+[[triage.priority]]
+label = "next_location"
+regex = 'next location|next sensor|location prediction|destination prediction|route prediction|trajectory prediction|path inference|trajectory recovery'
+weight = 3
+[[triage.priority]]
+label = "markov"
+regex = 'markov|\bhmm\b|suffix tree'
+weight = 3
+[[triage.priority]]
+label = "target"
+regex = 'stolen|theft|fugitive|fleeing|suspect vehicle|pursuit|veículo roubado|furtado'
+weight = 3
+[[triage.priority]]
+label = "operational"
+regex = 'intercept|response time|dispatch|patrol|capture'
+weight = 2
+[[triage.priority]]
+label = "travel_time"
+regex = 'travel time|inter-arrival|sojourn|dwell|semi-markov'
+weight = 2
+[[triage.priority]]
+label = "exit"
+regex = 'absorbing|trip end|never seen|not detected again|disappear'
+weight = 2
+
+[codes]
+nv = "non-vehicle movement (people, POI, animals, aircraft/UAV, ships)"
+av = "seconds-ahead motion forecasting / autonomous driving"
+gps = "continuous GPS/cellular trajectories, no sparse-sensor angle"
+flow = "aggregate traffic flow / congestion / travel demand"
+rec = "ALPR recognition, vehicle re-ID/detection or camera placement, no prediction"
+theft = "anti-theft/tracking device or theft countermeasure, no location prediction"
+crime = "crime/policing analysis without vehicle location prediction"
+mm = "map matching / trajectory cleaning, no prediction"
+disp = "dispatch/patrol/response optimisation with no moving target vehicle"
+pe = "pursuit-evasion not on a road network (robots, UAVs, differential games)"
+route = "route/navigation recommendation"
+tt = "travel-time / OD estimation from sensor data, no location prediction (flagged: relevant)"
+
+[extraction]
+fields = ["group", "sensor_type", "region", "data_size", "population", "prediction_target", "models", "markov",
+          "metrics", "operational", "baselines", "single_detection", "exit_state", "travel_time", "access",
+          "relevance", "relevance_why", "notes"]

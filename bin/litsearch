@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Wrapper: runs the litsearch CLI in this repo's uv-managed environment (synced automatically).
+set -euo pipefail
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+PYTHONUNBUFFERED=1 exec uv run --quiet --project "$HERE" litsearch "$@"
