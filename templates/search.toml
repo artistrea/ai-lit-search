@@ -4,7 +4,8 @@
 
 title = "TOPIC: one-line description of the search"
 mailto = ""            # your contact email: Crossref/OpenAlex polite pool + required by Unpaywall
-from_year = 2000
+from_year = 2000      # set from the age of the field, not this default: older work is dropped from searches and
+                      # auto-excluded in triage (seeds are exempt). Go back to the 1980s-90s if the idea is old.
 languages = ["en"]     # anything else is excluded at screening; non-Latin titles are auto-excluded
 
 # Groups used in screening (first one is the default for seeds). Keep 1-3.

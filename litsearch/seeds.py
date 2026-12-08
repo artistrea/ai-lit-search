@@ -113,9 +113,11 @@ def suggest(pj, top=30, steps=("scout", "search")):
     ids = [i for i, n in refcount.most_common(top * 2) if n >= 2]
     for wk in src.openalex_by_ids(ids):
         wid = wk["id"].rsplit("/", 1)[-1]
-        if (wk.get("publication_year") or 0) < pj.from_year:
-            continue
-        hubs.append({"kind": "hub", "score": refcount[wid], "in_set_citations": refcount[wid],
+        yr = wk.get("publication_year")
+        # Keep hubs older than from_year: a classic many hits cite is often the closest prior work. Flag it,
+        # since only a seed survives the year cut in triage.
+        hubs.append({"note": f"before from_year {pj.from_year}" if yr and yr < pj.from_year else "",
+                     "kind": "hub", "score": refcount[wid], "in_set_citations": refcount[wid],
                      "cited_by": wk.get("cited_by_count"), "year": wk.get("publication_year"),
                      "ident": src.norm_doi(wk.get("doi")) or f"openalex:{wid}", "title": wk.get("title"),
                      "abstract": (src.oa_abstract(wk.get("abstract_inverted_index")) or "")[:400]})
@@ -136,7 +138,8 @@ def suggest(pj, top=30, steps=("scout", "search")):
 
     rows = hubs[:top] + hits[:top]
     path = pj.work("seed_candidates.tsv")
-    cols = ["kind", "score", "in_set_citations", "cited_by", "year", "ident", "title", "queries", "abstract"]
+    cols = ["kind", "score", "in_set_citations", "cited_by", "year", "ident", "title", "note", "queries",
+            "abstract"]
     with open(path, "w", newline="") as f:
         wr = csv.DictWriter(f, cols, delimiter="\t", extrasaction="ignore")
         wr.writeheader()
@@ -147,7 +150,10 @@ def suggest(pj, top=30, steps=("scout", "search")):
     print(f"wrote {path}")
     print("\nTop hubs (referenced by many retrieved records):")
     for h in hubs[:15]:
-        print(f"  {h['score']:4d}x  {h['year']}  {h['ident']:40s} {h['title'][:90] if h['title'] else ''}")
+        old = "  [old]" if h["note"] else ""
+        print(f"  {h['score']:4d}x  {h['year']}  {h['ident']:40s} {h['title'][:90] if h['title'] else ''}{old}")
+    if any(h["note"] for h in hubs[:15]):
+        print(f"  [old] = published before from_year {pj.from_year}: excluded in triage unless added as a seed")
     print("\nTop hits (many queries x sources, well cited):")
     for h in hits[:15]:
         print(f"  {h['score']:6.1f}  {h['year']}  {h['ident'][:40]:40s} {h['title'][:90]}")

@@ -33,6 +33,8 @@ def auto_rules(pj, rs):
     langs = pj.cfg.get("languages")
     out = {}
     for r in rs.values():
+        if r.get("seed"):  # the user chose seeds by hand: never auto-exclude them (e.g. a pre-from_year classic)
+            continue
         x = text(r)
         if r["year"] and r["year"] < pj.from_year:
             out[r["id"]] = ("exclude", f"auto: published before {pj.from_year}")

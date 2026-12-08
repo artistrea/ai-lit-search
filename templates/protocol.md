@@ -19,7 +19,7 @@ The real question behind them: **has anyone already done X?** A paper that does 
 
 Include: ...
 Exclude, with a short reason: ...
-Languages, years, publication types: ...
+Languages, years (from_year chosen from the age of the field), publication types: ...
 Out-of-scope but useful papers go on a side list (decision `S`), not counted.
 When unsure from the abstract, keep it for a full-text check (decision `M`).
 
@@ -33,6 +33,10 @@ Concept blocks and queries live in `search.toml` (`litsearch human-queries` prin
 Automated sources: OpenAlex, Semantic Scholar, arXiv, Crossref; snowballing via Semantic Scholar, OpenCitations and
 OpenAlex (references and citations of every seed, then one more round from new core papers).
 Human-run sources: list them here (IEEE Xplore, Scopus...). Exports go in `exports/`.
+
+Communities that could have built the idea, each with its own vocabulary and queries: list them here.
+Standards and industry practice: web search (ISO, IEC, SAE, AUTOSAR, vendor docs, known tools).
+Not searched: patents.
 
 ## Full texts
 
