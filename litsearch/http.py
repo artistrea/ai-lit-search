@@ -31,6 +31,12 @@ set_mailto(MAILTO)
 
 
 RETRIES = int(os.environ.get("LITSEARCH_RETRIES", 8))
+# A Retry-After longer than this (e.g. an exhausted OpenAlex daily budget, which resets hours later) means
+# give up on the source now, so `sources.safe` reports and skips it instead of sleeping for hours.
+MAX_WAIT = int(os.environ.get("LITSEARCH_MAX_WAIT", 300))
+# Sources to leave out of this run (comma list, e.g. "s2" while it is rate-limited without a key). Cached
+# responses are still served; uncached calls fail at once, so `sources.safe` reports and skips them.
+SKIP = {x.strip() for x in os.environ.get("LITSEARCH_SKIP_SOURCES", "").split(",") if x.strip()}
 
 
 def get(url, src, params=None, as_json=True, retries=None, use_cache=True):
@@ -41,6 +47,8 @@ def get(url, src, params=None, as_json=True, retries=None, use_cache=True):
         with open(p) as f:
             txt = f.read()
         return json.loads(txt) if as_json else txt
+    if src in SKIP:
+        raise RuntimeError(f"{src}: skipped (LITSEARCH_SKIP_SOURCES)")
     sp = dict(params or {})
     headers = {}
     if src == "openalex" and os.environ.get("OPENALEX_API_KEY"):
@@ -57,13 +65,20 @@ def get(url, src, params=None, as_json=True, retries=None, use_cache=True):
         _last[src] = time.time()
         try:
             r = S.get(url, params=sp, headers=headers, timeout=60)
-        except requests.RequestException:
+        except requests.RequestException as e:
+            # Timeouts/connection errors used to retry silently, which looked like a hung step.
+            print(f"    {src}: {type(e).__name__}, retrying in {wait}s", flush=True)
             time.sleep(wait); wait = min(wait * 2, 120); continue
         if r.status_code == 429 or r.status_code >= 500:
             ra = r.headers.get("Retry-After", "")
             delay = int(ra) if ra.isdigit() else wait
+            if delay > MAX_WAIT:
+                raise RuntimeError(f"{src}: HTTP {r.status_code}, Retry-After {delay}s exceeds {MAX_WAIT}s "
+                                   f"(daily quota used up?); skipping: {url}")
             if attempt == 0 or delay >= 60:
-                print(f"    {src}: HTTP {r.status_code}, retrying in {delay}s", flush=True)
+                rl = r.headers.get("X-RateLimit-Remaining")
+                rl = f" (rate-limit remaining {rl})" if rl is not None else ""
+                print(f"    {src}: HTTP {r.status_code}{rl}, retrying in {delay}s", flush=True)
             time.sleep(delay); wait = min(wait * 2, 120); continue
         if r.status_code == 404:
             return None

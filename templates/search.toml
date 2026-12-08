@@ -53,6 +53,7 @@ openalex_ta_pages = 20    # x200, for the exhaustive title/abstract mode (opt-in
 s2_bulk_pages = 3         # x1000
 crossref_rows = 200
 crossref_max_calls = 150
+max_terms = 40          # search refuses queries with more terms in total (OpenAlex 504s); aim for <= 20-25
 
 
 

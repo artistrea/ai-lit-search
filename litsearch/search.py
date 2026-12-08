@@ -133,11 +133,34 @@ def run_crossref(pj, w, queries, scout):
         print(f"  Crossref {name}: {len(combos)} calls, {raw} raw, {kept} kept", flush=True)
 
 
+def oversized(pj, queries=None, cap=None):
+    """Queries whose total term count (summed over their blocks) exceeds `cap` (default limits.max_terms, 40).
+    OpenAlex's search endpoint times out (HTTP 504, retried for many minutes) on ~45-term booleans under load,
+    while ~20-term ones return in seconds; `check` passes regardless because it sends a one-term query."""
+    cap = cap or int(pj.cfg.get("limits", {}).get("max_terms", 40))
+    qs = pj.queries if queries is None else queries
+    return cap, {k: sum(len(b) for b in v["blocks"]) for k, v in qs.items()
+                 if sum(len(b) for b in v["blocks"]) > cap}
+
+
+WARN_TERMS = 25
+
+
 def run(pj, which=None, only=None, scout=False):
     queries = pj.queries
     if only:
         queries = {k: v for k, v in queries.items() if k in only}
     which = which or (["openalex", "s2"] if scout else [s for s in ALL if s != "openalex_ta"])
+    _, warn = oversized(pj, queries, WARN_TERMS)
+    if warn and any(s.startswith("openalex") for s in which):
+        print(f"warning: queries over {WARN_TERMS} terms may time out on OpenAlex (HTTP 504) under load: "
+              + ", ".join(f"{k}={n}" for k, n in warn.items()) + ". If they do, split them.", flush=True)
+    cap, big = oversized(pj, queries)
+    if big and any(s.startswith("openalex") for s in which):
+        raise SystemExit("query too large for OpenAlex (it times out with HTTP 504): "
+                         + ", ".join(f"{k}={n} terms" for k, n in big.items())
+                         + f". Keep each query <= {cap} terms in total: split big blocks into sub-blocks "
+                           "(EXa/EXb) and queries into Q1a/Q1b in search.toml, or raise limits.max_terms.")
     step = "scout" if scout else "search"
     for s in which:
         print(f"[{step}] {s}", flush=True)
@@ -170,6 +193,13 @@ def check(pj):
                 res, status = repr(e)[:200], "FAIL"
             print(f"  {name:14s} {status}  {res}")
             w.log(name, "source check", None, f"{status}: {res}")
+            if name == "s2" and status == "FAIL":
+                print("    -> s2 is rate-limited (no/pending S2_API_KEY?). Run long steps with "
+                      "LITSEARCH_SKIP_SOURCES=s2, or every call waits out minutes of 429s; say so in findings.md.")
+    cap, big = oversized(pj, cap=WARN_TERMS)
+    if big:
+        print(f"  queries over {cap} terms (may time out on OpenAlex; split if they do; "
+              f"search refuses >{oversized(pj)[0]}): " + ", ".join(f"{k}={n}" for k, n in big.items()))
 
 
 # ---------------------------------------------------------------- strings for the human

@@ -100,11 +100,25 @@ def openalex_item(w, source, query):
                       "refs": [r.rsplit("/", 1)[-1] for r in w.get("referenced_works") or []]})
 
 
-def openalex_search(q, per_page=200, from_year=2000):
-    j = get("https://api.openalex.org/works", "openalex",
-            _oa_params({"search": q, "per-page": per_page, "page": 1,
-                        "filter": f"from_publication_date:{from_year}-01-01"}))
-    return j["results"], j["meta"]["count"]
+# Only the fields openalex_item reads: smaller responses, less work for OpenAlex on heavy searches.
+OA_SELECT = ("id,title,display_name,publication_year,ids,locations,authorships,primary_location,"
+             "abstract_inverted_index,type,open_access,cited_by_count,referenced_works")
+
+
+def openalex_search(q, per_page=200, from_year=2000, page_size=50):
+    """Top `per_page` relevance-ranked hits, fetched in pages of `page_size`: one 200-record page of a long
+    boolean query often times out (HTTP 504) on OpenAlex's side, while 50-record pages go through."""
+    out, total, page = [], 0, 1
+    while len(out) < per_page:
+        n = min(page_size, per_page)
+        j = get("https://api.openalex.org/works", "openalex",
+                _oa_params({"search": q, "per-page": n, "page": page, "select": OA_SELECT,
+                            "filter": f"from_publication_date:{from_year}-01-01"}))
+        out += j["results"]; total = j["meta"]["count"]
+        if len(j["results"]) < n:
+            break
+        page += 1
+    return out[:per_page], total
 
 
 def openalex_filter(flt, per_page=200, max_pages=10):
