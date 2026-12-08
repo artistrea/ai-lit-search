@@ -7,6 +7,33 @@ import time
 
 import requests
 
+
+def load_env(path=None):
+    """Read KEY=VALUE lines from the secrets file into os.environ, without overriding variables already set.
+
+    Default path: $LITSEARCH_ENV, else `.env` at the root of this repo (found from the package location, so it
+    works from any directory with the editable install). `.env` is gitignored; see .env.example.
+    """
+    path = path or os.environ.get("LITSEARCH_ENV") or os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), ".env")
+    if not os.path.isfile(path):
+        return
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip().removeprefix("export ").strip()
+            v = v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+                v = v[1:-1]
+            if k and v:
+                os.environ.setdefault(k, v)
+
+
+load_env()
+
 CACHE = os.environ.get("LITSEARCH_CACHE", os.path.expanduser("~/.cache/ai-lit-search"))
 os.makedirs(CACHE, exist_ok=True)
 
@@ -51,8 +78,9 @@ def get(url, src, params=None, as_json=True, retries=None, use_cache=True):
         raise RuntimeError(f"{src}: skipped (LITSEARCH_SKIP_SOURCES)")
     sp = dict(params or {})
     headers = {}
+    # Keys go in headers, never in the URL: request URLs end up in error messages and logs.
     if src == "openalex" and os.environ.get("OPENALEX_API_KEY"):
-        sp["api_key"] = os.environ["OPENALEX_API_KEY"]
+        headers["Authorization"] = f"Bearer {os.environ['OPENALEX_API_KEY']}"
     if src == "s2" and os.environ.get("S2_API_KEY"):
         headers["x-api-key"] = os.environ["S2_API_KEY"]
     if src == "core" and os.environ.get("CORE_API_KEY"):
